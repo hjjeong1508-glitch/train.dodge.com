@@ -135,7 +135,7 @@ let score = 0;
 let highScore = localStorage.getItem('trainDodgeHighScore') || 0;
 highScoreEl.textContent = `최고: ${highScore}`;
 
-let gameSpeed = 6;
+let gameSpeed = 4;
 let frameCount = 0;
 let trackOffset = 0;
 
@@ -166,7 +166,7 @@ function getLaneCenterX(laneIndex) {
 function initGame() {
   isPlaying = true;
   score = 0;
-  gameSpeed = 6;
+  gameSpeed = 4;
   frameCount = 0;
   obstacles = [];
   
@@ -245,7 +245,7 @@ function spawnObstacle() {
       type: isTrain ? 'train' : 'barrier',
       y: isTrain ? -220 : -50,
       height: isTrain ? 190 : 30,
-      speedMult: isTrain ? 1.25 : 1.0, // 기차는 선로보다 빠르게 달려옴
+      speedMult: isTrain ? 1.15 : 1.0, // 기차는 선로보다 빠르게 달려옴
       color: isTrain ? (Math.random() < 0.5 ? '#e63946' : '#457b9d') : '#f4a261'
     });
   }
@@ -257,7 +257,7 @@ function update() {
   scoreEl.textContent = `점수: ${score}`;
 
   // 시간 경과에 따른 속도 증가
-  if (frameCount % 300 === 0 && gameSpeed < 15) {
+  if (frameCount % 240 === 0 && gameSpeed < 15) {
     gameSpeed += 0.5;
   }
 
