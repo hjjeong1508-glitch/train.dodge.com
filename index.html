@@ -228,69 +228,51 @@ window.addEventListener('keydown', (e) => {
 });
 
 // 장애물 생성 로직
-function spawnObstacle() function drawObstacles() {
-  const laneWidth = canvas.width / LANES;
+// 장애물 생성 로직
+function spawnObstacle() {
+  const lanes = [0, 1, 2];
+  lanes.sort(() => Math.random() - 0.5);
 
-  obstacles.forEach(obs => {
-    const centerX = getLaneCenterX(obs.lane);
-    const w = laneWidth * 0.66;
-    const x = centerX - w / 2;
+  const count = Math.random() < 0.45 && gameSpeed > 7 ? 2 : 1;
 
-    if (obs.type === 'barrier') {
-      ctx.fillStyle = obs.color;
-      ctx.fillRect(x, obs.y, w, obs.height);
+  for (let i = 0; i < count; i++) {
+    const lane = lanes[i];
+    const r = Math.random();
 
-      ctx.fillStyle = '#1a1a2e';
-      for (let sx = x + 6; sx < x + w - 10; sx += 18) {
-        ctx.fillRect(sx, obs.y + 4, 8, obs.height - 8);
-      }
+    let type, height, speedMult, color;
 
+    if (r < 0.40) {
+      type = 'train';
+      height = 190;
+      speedMult = 1.25;
+      color = '#e63946';
+    } else if (r < 0.70) {
+      type = 'car';
+      height = 85;
+      speedMult = 1.10;
+      color = '#06d6a0';
+    } else if (r < 0.90) {
+      type = 'bus';
+      height = 130;
+      speedMult = 1.05;
+      color = '#ffd166';
     } else {
-      // 자동차, 버스, 기차 몸체
-      ctx.fillStyle = obs.color;
-      ctx.beginPath();
-      ctx.roundRect(x, obs.y, w, obs.height, 10);
-      ctx.fill();
-
-      // 창문
-      ctx.fillStyle = '#1d3557';
-
-      if (obs.type === 'car') {
-        ctx.fillRect(x + 7, obs.y + 12, w - 14, 22);
-        ctx.fillRect(x + 7, obs.y + 42, w - 14, 20);
-
-      } else if (obs.type === 'bus') {
-        for (let j = 0; j < 3; j++) {
-          ctx.fillRect(
-            x + 7,
-            obs.y + 12 + j * 35,
-            w - 14,
-            25
-          );
-        }
-
-      } else {
-        ctx.fillRect(x + 8, obs.y + 15, w - 16, obs.height - 35);
-        ctx.fillRect(x + 6, obs.y + obs.height - 26, w - 12, 16);
-      }
-
-      // 전조등
-      ctx.fillStyle = '#fff3b0';
-      ctx.beginPath();
-      ctx.arc(x + 12, obs.y + obs.height - 7, 4, 0, Math.PI * 2);
-      ctx.arc(x + w - 12, obs.y + obs.height - 7, 4, 0, Math.PI * 2);
-      ctx.fill();
+      type = 'barrier';
+      height = 30;
+      speedMult = 1.0;
+      color = '#f4a261';
     }
-  });
+
+    obstacles.push({
+      lane: lane,
+      type: type,
+      y: -height,
+      height: height,
+      speedMult: speedMult,
+      color: color
+    });
+  }
 }
-
-
-이렇게 하면 기차, 자동차, 버스가 각각 다른 크기와 색깔로 나타납니다.
-4. 꼭 확인할 부분
-기존 충돌 판정 코드는 그대로 사용해도 됩니다.
-
-자동차와 버스는 기차처럼 부딪히면 게임이 끝나고, 바리케이드는 기존처럼 점프로 피할 수 있습니다.
-
 function update() {
   frameCount++;
   score = Math.floor(frameCount / 5);
@@ -380,53 +362,54 @@ function drawTracks() {
 }
 
 function drawObstacles() function spawnObstacle() {
-  const lanes = [0, 1, 2];
-  lanes.sort(() => Math.random() - 0.5);
+// 기차, 자동차, 버스 그리기
+function drawObstacles() {
+  const laneWidth = canvas.width / LANES;
 
-  const count = Math.random() < 0.45 && gameSpeed > 7 ? 2 : 1;
+  obstacles.forEach(obs => {
+    const centerX = getLaneCenterX(obs.lane);
+    const w = laneWidth * 0.66;
+    const x = centerX - w / 2;
 
-  for (let i = 0; i < count; i++) {
-    const lane = lanes[i];
-    const r = Math.random();
+    if (obs.type === 'barrier') {
+      ctx.fillStyle = obs.color;
+      ctx.fillRect(x, obs.y, w, obs.height);
 
-    let type;
-    let height;
-    let speedMult;
-    let color;
+      ctx.fillStyle = '#1a1a2e';
+      for (let sx = x + 6; sx < x + w - 10; sx += 18) {
+        ctx.fillRect(sx, obs.y + 4, 8, obs.height - 8);
+      }
 
-    if (r < 0.40) {
-      type = 'train';
-      height = 190;
-      speedMult = 1.25;
-      color = '#e63946';
-    } else if (r < 0.70) {
-      type = 'car';
-      height = 85;
-      speedMult = 1.10;
-      color = '#06d6a0';
-    } else if (r < 0.90) {
-      type = 'bus';
-      height = 130;
-      speedMult = 1.05;
-      color = '#ffd166';
     } else {
-      type = 'barrier';
-      height = 30;
-      speedMult = 1.0;
-      color = '#f4a261';
+      ctx.fillStyle = obs.color;
+      ctx.beginPath();
+      ctx.roundRect(x, obs.y, w, obs.height, 10);
+      ctx.fill();
+
+      ctx.fillStyle = '#1d3557';
+
+      if (obs.type === 'car') {
+        ctx.fillRect(x + 7, obs.y + 12, w - 14, 22);
+        ctx.fillRect(x + 7, obs.y + 42, w - 14, 20);
+
+      } else if (obs.type === 'bus') {
+        for (let j = 0; j < 3; j++) {
+          ctx.fillRect(x + 7, obs.y + 12 + j * 35, w - 14, 25);
+        }
+
+      } else {
+        ctx.fillRect(x + 8, obs.y + 15, w - 16, obs.height - 35);
+        ctx.fillRect(x + 6, obs.y + obs.height - 26, w - 12, 16);
+      }
+
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath();
+      ctx.arc(x + 12, obs.y + obs.height - 7, 4, 0, Math.PI * 2);
+      ctx.arc(x + w - 12, obs.y + obs.height - 7, 4, 0, Math.PI * 2);
+      ctx.fill();
     }
-
-    obstacles.push({
-      lane: lane,
-      type: type,
-      y: -height,
-      height: height,
-      speedMult: speedMult,
-      color: color
-    });
-  }
+  });
 }
-
 function drawPlayer() {
   ctx.save();
   ctx.translate(player.x, player.y);
