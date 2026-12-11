@@ -228,58 +228,38 @@ window.addEventListener('keydown', (e) => {
 });
 
 // 장애물 생성 로직
-// 장애물 생성 로직
 function spawnObstacle() {
+  // 한 번에 1개 또는 2개의 선로에만 장애물 생성 (항상 피할 길 보장)
   const lanes = [0, 1, 2];
   lanes.sort(() => Math.random() - 0.5);
-
+  
   const count = Math.random() < 0.45 && gameSpeed > 7 ? 2 : 1;
-
+  
   for (let i = 0; i < count; i++) {
     const lane = lanes[i];
-    const r = Math.random();
-
-    let type, height, speedMult, color;
-
-    if (r < 0.40) {
-      type = 'train';
-      height = 190;
-      speedMult = 1.25;
-      color = '#e63946';
-    } else if (r < 0.70) {
-      type = 'car';
-      height = 85;
-      speedMult = 1.10;
-      color = '#06d6a0';
-    } else if (r < 0.90) {
-      type = 'bus';
-      height = 130;
-      speedMult = 1.05;
-      color = '#ffd166';
-    } else {
-      type = 'barrier';
-      height = 30;
-      speedMult = 1.0;
-      color = '#f4a261';
-    }
-
+    // type: 'train' (점프 불가, 긴 기차) / 'barrier' (점프 회피 가능, 낮은 차단막)
+    const isTrain = Math.random() < 0.7;
+    
     obstacles.push({
       lane: lane,
-      type: type,
-      y: -height,
-      height: height,
-      speedMult: speedMult,
-      color: color
+      type: isTrain ? 'train' : 'barrier',
+      y: isTrain ? -220 : -50,
+      height: isTrain ? 190 : 30,
+      speedMult: isTrain ? 1.15 : 1.0, // 기차는 선로보다 빠르게 달려옴
+      color: isTrain ? (Math.random() < 0.5 ? '#e63946' : '#457b9d') : '#f4a261'
     });
   }
 }
+
 function update() {
   frameCount++;
   score = Math.floor(frameCount / 5);
   scoreEl.textContent = `점수: ${score}`;
 
-// 시간이 지날수록 부드럽게 속도 증가
-gameSpeed = Math.min(35, 4 + frameCount * 0.003);
+  // 시간 경과에 따른 속도 증가
+  if (frameCount % 240 === 0 && gameSpeed < 15) {
+    gameSpeed += 0.5;
+  }
 
   // 선로 침목 애니메이션 이동
   trackOffset = (trackOffset + gameSpeed) % 40;
@@ -361,8 +341,6 @@ function drawTracks() {
   }
 }
 
-function drawObstacles() function spawnObstacle() {
-// 기차, 자동차, 버스 그리기
 function drawObstacles() {
   const laneWidth = canvas.width / LANES;
 
@@ -371,45 +349,41 @@ function drawObstacles() {
     const w = laneWidth * 0.66;
     const x = centerX - w / 2;
 
-    if (obs.type === 'barrier') {
-      ctx.fillStyle = obs.color;
-      ctx.fillRect(x, obs.y, w, obs.height);
-
-      ctx.fillStyle = '#1a1a2e';
-      for (let sx = x + 6; sx < x + w - 10; sx += 18) {
-        ctx.fillRect(sx, obs.y + 4, 8, obs.height - 8);
-      }
-
-    } else {
+    if (obs.type === 'train') {
+      // 기차 몸체
       ctx.fillStyle = obs.color;
       ctx.beginPath();
       ctx.roundRect(x, obs.y, w, obs.height, 10);
       ctx.fill();
 
+      // 기차 지붕 디테일
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(x + 8, obs.y + 15, w - 16, obs.height - 35);
+
+      // 기차 앞유리
       ctx.fillStyle = '#1d3557';
+      ctx.fillRect(x + 6, obs.y + obs.height - 26, w - 12, 16);
 
-      if (obs.type === 'car') {
-        ctx.fillRect(x + 7, obs.y + 12, w - 14, 22);
-        ctx.fillRect(x + 7, obs.y + 42, w - 14, 20);
-
-      } else if (obs.type === 'bus') {
-        for (let j = 0; j < 3; j++) {
-          ctx.fillRect(x + 7, obs.y + 12 + j * 35, w - 14, 25);
-        }
-
-      } else {
-        ctx.fillRect(x + 8, obs.y + 15, w - 16, obs.height - 35);
-        ctx.fillRect(x + 6, obs.y + obs.height - 26, w - 12, 16);
-      }
-
-      ctx.fillStyle = '#fff3b0';
+      // 전조등 (헤드라이트)
+      ctx.fillStyle = '#ffbe0b';
       ctx.beginPath();
-      ctx.arc(x + 12, obs.y + obs.height - 7, 4, 0, Math.PI * 2);
-      ctx.arc(x + w - 12, obs.y + obs.height - 7, 4, 0, Math.PI * 2);
+      ctx.arc(x + 14, obs.y + obs.height - 6, 4, 0, Math.PI * 2);
+      ctx.arc(x + w - 14, obs.y + obs.height - 6, 4, 0, Math.PI * 2);
       ctx.fill();
+    } else {
+      // 낮은 바리케이드 (점프 장애물)
+      ctx.fillStyle = '#f4a261';
+      ctx.fillRect(x, obs.y, w, obs.height);
+      
+      // 줄무늬 경고 표시
+      ctx.fillStyle = '#1a1a2e';
+      for (let sx = x + 6; sx < x + w - 10; sx += 18) {
+        ctx.fillRect(sx, obs.y + 4, 8, obs.height - 8);
+      }
     }
   });
 }
+
 function drawPlayer() {
   ctx.save();
   ctx.translate(player.x, player.y);
