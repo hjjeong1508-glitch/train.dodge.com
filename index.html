@@ -22,7 +22,7 @@
     justify-content: center;
     height: 100dvh;
     overflow: hidden;
-    touch-action: none; /* 모바일 브라우저 기본 스와이프(새로고침 등) 방지 */
+    touch-action: none;
   }
   #game-container {
     position: relative;
@@ -120,7 +120,6 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlayDesc = document.getElementById('overlay-desc');
 const startBtn = document.getElementById('start-btn');
 
-// 캔버스 해상도 맞춤
 function resizeCanvas() {
   const container = document.getElementById('game-container');
   canvas.width = container.clientWidth;
@@ -129,7 +128,6 @@ function resizeCanvas() {
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
 
-// 게임 상태 변수
 let isPlaying = false;
 let score = 0;
 let highScore = localStorage.getItem('trainDodgeHighScore') || 0;
@@ -139,10 +137,8 @@ let gameSpeed = 4;
 let frameCount = 0;
 let trackOffset = 0;
 
-// 3개 선로 (0: 왼쪽, 1: 가운데, 2: 오른쪽)
 const LANES = 3;
 
-// 플레이어 객체
 const player = {
   lane: 1,
   x: 0,
@@ -155,7 +151,6 @@ const player = {
   jumpScale: 1
 };
 
-// 장애물(기차 & 바리케이드) 배열
 let obstacles = [];
 
 function getLaneCenterX(laneIndex) {
@@ -181,7 +176,6 @@ function initGame() {
   requestAnimationFrame(gameLoop);
 }
 
-// 조작 함수
 function moveLeft() {
   if (!isPlaying) return;
   if (player.lane > 0) player.lane--;
@@ -198,7 +192,6 @@ function jump() {
   player.jumpTimer = player.jumpDuration;
 }
 
-// 모바일 터치 스와이프 감지
 let touchStartX = 0;
 let touchStartY = 0;
 
@@ -220,16 +213,13 @@ canvas.addEventListener('touchend', (e) => {
   }
 }, { passive: true });
 
-// PC 키보드 지원
 window.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft' || e.key === 'a') moveLeft();
   if (e.key === 'ArrowRight' || e.key === 'd') moveRight();
   if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') jump();
 });
 
-// 장애물 생성 로직
 function spawnObstacle() {
-  // 한 번에 1개 또는 2개의 선로에만 장애물 생성 (항상 피할 길 보장)
   const lanes = [0, 1, 2];
   lanes.sort(() => Math.random() - 0.5);
   
@@ -237,16 +227,19 @@ function spawnObstacle() {
   
   for (let i = 0; i < count; i++) {
     const lane = lanes[i];
-    // type: 'train' (점프 불가, 긴 기차) / 'barrier' (점프 회피 가능, 낮은 차단막)
-    const isTrain = Math.random() < 0.7;
+    const isReverseTrain = Math.random() < 0.3; // 30% 확률로 뒤에서 오는 기차
+    const isTrain = isReverseTrain ? true : (Math.random() < 0.7);
     
     obstacles.push({
       lane: lane,
       type: isTrain ? 'train' : 'barrier',
-      y: isTrain ? -220 : -50,
+      y: isReverseTrain ? canvas.height + 100 : (isTrain ? -220 : -50),
+      direction: isReverseTrain ? -1 : 1,
       height: isTrain ? 190 : 30,
-      speedMult: isTrain ? 1.15 : 1.0, // 기차는 선로보다 빠르게 달려옴
-      color: isTrain ? (Math.random() < 0.5 ? '#e63946' : '#457b9d') : '#f4a261'
+      speedMult: isTrain ? 1.15 : 1.0,
+      color: isReverseTrain ? '#9b5de5' : (isTrain ? (Math.random() < 0.5 ? '#e63946' : '#457b9d') : '#f4a261'),
+      // 뒤에서 오는 기차는 생성 직후 90프레임 동안 경고(깜빡임) 단계 유지
+      warningTimer: isReverseTrain ? 90 : 0
     });
   }
 }
@@ -256,24 +249,19 @@ function update() {
   score = Math.floor(frameCount / 5);
   scoreEl.textContent = `점수: ${score}`;
 
-  // 시간 경과에 따른 속도 증가
   if (frameCount % 240 === 0 && gameSpeed < 15) {
     gameSpeed += 0.5;
   }
 
-  // 선로 침목 애니메이션 이동
   trackOffset = (trackOffset + gameSpeed) % 40;
 
-  // 플레이어 부드러운 좌우 이동
   const targetX = getLaneCenterX(player.lane);
   player.x += (targetX - player.x) * 0.25;
   player.y = canvas.height - 110;
 
-  // 점프 처리
   if (player.isJumping) {
     player.jumpTimer--;
     const progress = 1 - (player.jumpTimer / player.jumpDuration);
-    // 포물선 크기 확대 효과 (위에서 내려다보는 시점 표현)
     player.jumpScale = 1 + Math.sin(progress * Math.PI) * 0.45;
     if (player.jumpTimer <= 0) {
       player.isJumping = false;
@@ -281,19 +269,22 @@ function update() {
     }
   }
 
-  // 장애물 생성 주기
   const spawnInterval = Math.max(38, Math.floor(85 - gameSpeed * 3));
   if (frameCount % spawnInterval === 0) {
     spawnObstacle();
   }
 
-  // 장애물 이동 및 충돌 판정
   const laneWidth = canvas.width / LANES;
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const obs = obstacles[i];
-    obs.y += gameSpeed * obs.speedMult;
+    
+    // 경고 시간이 남아있으면 움직이지 않고 경고만 표시
+    if (obs.warningTimer > 0) {
+      obs.warningTimer--;
+    } else {
+      obs.y += gameSpeed * obs.speedMult * (obs.direction || 1);
+    }
 
-    // 충돌 검사
     const obsX = getLaneCenterX(obs.lane);
     const obsW = laneWidth * 0.65;
     
@@ -301,8 +292,7 @@ function update() {
     const hitY = (player.y - player.height * 0.4 < obs.y + obs.height) &&
                  (player.y + player.height * 0.4 > obs.y);
 
-    if (hitX && hitY) {
-      // 낮은 바리케이드는 점프 중일 때 회피 성공
+    if (hitX && hitY && obs.warningTimer === 0) {
       if (obs.type === 'barrier' && player.isJumping) {
         // 통과
       } else {
@@ -311,8 +301,7 @@ function update() {
       }
     }
 
-    // 화면 밖으로 나간 장애물 제거
-    if (obs.y > canvas.height + 50) {
+    if (obs.y > canvas.height + 150 || obs.y < -300) {
       obstacles.splice(i, 1);
     }
   }
@@ -321,61 +310,67 @@ function update() {
 function drawTracks() {
   const laneWidth = canvas.width / LANES;
   
-  // 배경 자갈 바닥
   ctx.fillStyle = '#252535';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   for (let i = 0; i < LANES; i++) {
     const centerX = getLaneCenterX(i);
     
-    // 나무 침목 그리기
     ctx.fillStyle = '#3d312a';
     for (let y = trackOffset - 40; y < canvas.height; y += 40) {
       ctx.fillRect(centerX - laneWidth * 0.35, y, laneWidth * 0.7, 10);
     }
 
-    // 금속 레일 2줄
     ctx.fillStyle = '#8d99ae';
     ctx.fillRect(centerX - laneWidth * 0.25, 0, 5, canvas.height);
     ctx.fillRect(centerX + laneWidth * 0.25 - 5, 0, 5, canvas.height);
   }
+
+  // 뒤에서 오는 기차의 경고 선로 깜빡임 효과 표시
+  obstacles.forEach(obs => {
+    if (obs.warningTimer > 0) {
+      // 깜빡이는 효과 (짝수/홀수 프레임마다 투명도 변경)
+      if (Math.floor(frameCount / 6) % 2 === 0) {
+        const centerX = getLaneCenterX(obs.lane);
+        ctx.fillStyle = 'rgba(230, 57, 70, 0.4)';
+        ctx.fillRect(centerX - laneWidth * 0.4, 0, laneWidth * 0.8, canvas.height);
+      }
+    }
+  });
 }
 
 function drawObstacles() {
   const laneWidth = canvas.width / LANES;
 
   obstacles.forEach(obs => {
+    // 경고 중일 때는 기차를 아직 그리지 않음
+    if (obs.warningTimer > 0) return;
+
     const centerX = getLaneCenterX(obs.lane);
     const w = laneWidth * 0.66;
     const x = centerX - w / 2;
 
     if (obs.type === 'train') {
-      // 기차 몸체
       ctx.fillStyle = obs.color;
       ctx.beginPath();
       ctx.roundRect(x, obs.y, w, obs.height, 10);
       ctx.fill();
 
-      // 기차 지붕 디테일
       ctx.fillStyle = 'rgba(255,255,255,0.15)';
       ctx.fillRect(x + 8, obs.y + 15, w - 16, obs.height - 35);
 
-      // 기차 앞유리
       ctx.fillStyle = '#1d3557';
       ctx.fillRect(x + 6, obs.y + obs.height - 26, w - 12, 16);
 
-      // 전조등 (헤드라이트)
       ctx.fillStyle = '#ffbe0b';
       ctx.beginPath();
       ctx.arc(x + 14, obs.y + obs.height - 6, 4, 0, Math.PI * 2);
       ctx.arc(x + w - 14, obs.y + obs.height - 6, 4, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // 낮은 바리케이드 (점프 장애물)
       ctx.fillStyle = '#f4a261';
       ctx.fillRect(x, obs.y, w, obs.height);
       
-      // 줄무늬 경고 표시
       ctx.fillStyle = '#1a1a2e';
       for (let sx = x + 6; sx < x + w - 10; sx += 18) {
         ctx.fillRect(sx, obs.y + 4, 8, obs.height - 8);
@@ -388,22 +383,18 @@ function drawPlayer() {
   ctx.save();
   ctx.translate(player.x, player.y);
   
-  // 그림자
   ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
   ctx.beginPath();
   ctx.arc(0, 10, player.width * 0.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // 점프 시 캐릭터가 커지며 공중에 뜬 효과
   ctx.scale(player.jumpScale, player.jumpScale);
 
-  // 캐릭터 몸체
   ctx.fillStyle = '#06d6a0';
   ctx.beginPath();
   ctx.arc(0, 0, player.width / 2, 0, Math.PI * 2);
   ctx.fill();
 
-  // 모자/머리 포인트
   ctx.fillStyle = '#ffd166';
   ctx.beginPath();
   ctx.arc(0, -3, player.width / 3.2, 0, Math.PI * 2);
@@ -435,7 +426,6 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 }
 
-// 초기 배경 렌더링
 drawTracks();
 drawPlayer();
 
